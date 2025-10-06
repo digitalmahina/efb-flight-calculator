@@ -1,0 +1,1001 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MCP Weather Integration Demo</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'JetBrains Mono', 'Courier New', monospace;
+            background: linear-gradient(135deg, #0a0a0a 0%, #1a1a2e 50%, #16213e 100%);
+            color: #00ff00;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+        
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        
+        .header {
+            text-align: center;
+            margin-bottom: 40px;
+            padding: 30px;
+            background: rgba(0, 255, 0, 0.05);
+            border: 2px solid rgba(0, 255, 0, 0.3);
+            border-radius: 15px;
+            box-shadow: 0 0 30px rgba(0, 255, 0, 0.1);
+        }
+        
+        .header h1 {
+            font-size: 3rem;
+            margin-bottom: 15px;
+            text-shadow: 0 0 20px rgba(0, 255, 0, 0.7);
+            background: linear-gradient(45deg, #00ff00, #00cc00, #009900);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        
+        .header p {
+            font-size: 1.2rem;
+            color: #888;
+            margin-bottom: 20px;
+        }
+        
+        .status-badge {
+            display: inline-block;
+            padding: 8px 16px;
+            background: rgba(0, 255, 0, 0.1);
+            border: 1px solid #00ff00;
+            border-radius: 20px;
+            font-size: 0.9rem;
+            color: #00ff00;
+        }
+        
+        .demo-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+            margin-bottom: 40px;
+        }
+        
+        .demo-panel {
+            background: rgba(20, 20, 20, 0.8);
+            border: 1px solid rgba(0, 255, 0, 0.3);
+            border-radius: 15px;
+            padding: 25px;
+            box-shadow: 0 0 20px rgba(0, 255, 0, 0.05);
+        }
+        
+        .demo-panel h2 {
+            margin-bottom: 20px;
+            color: #00ff00;
+            border-bottom: 2px solid rgba(0, 255, 0, 0.3);
+            padding-bottom: 10px;
+        }
+        
+        .controls {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+        
+        .btn {
+            padding: 12px 24px;
+            background: transparent;
+            border: 2px solid #00ff00;
+            border-radius: 25px;
+            color: #00ff00;
+            font-family: inherit;
+            font-size: 14px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .btn:hover {
+            background: #00ff00;
+            color: #000;
+            box-shadow: 0 0 20px rgba(0, 255, 0, 0.5);
+            transform: translateY(-2px);
+        }
+        
+        .btn:active {
+            transform: translateY(0);
+        }
+        
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        
+        .weather-display {
+            background: rgba(0, 0, 0, 0.5);
+            border: 1px solid rgba(0, 255, 0, 0.2);
+            border-radius: 10px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+        
+        .weather-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 15px;
+        }
+        
+        .weather-item {
+            text-align: center;
+            padding: 15px;
+            background: rgba(0, 255, 0, 0.05);
+            border: 1px solid rgba(0, 255, 0, 0.2);
+            border-radius: 8px;
+        }
+        
+        .weather-value {
+            font-size: 1.5rem;
+            font-weight: bold;
+            color: #00ff00;
+            margin-bottom: 5px;
+        }
+        
+        .weather-label {
+            font-size: 0.8rem;
+            color: #888;
+            text-transform: uppercase;
+        }
+        
+        .console-output {
+            background: #000;
+            border: 1px solid #333;
+            border-radius: 10px;
+            padding: 20px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 12px;
+            height: 300px;
+            overflow-y: auto;
+            white-space: pre-wrap;
+            color: #00ff00;
+            margin-top: 20px;
+        }
+        
+        .route-demo {
+            grid-column: 1 / -1;
+        }
+        
+        .route-list {
+            display: grid;
+            grid-template-columns: 40px 1fr 100px 80px 80px 80px;
+            gap: 10px;
+            margin-top: 15px;
+        }
+        
+        .route-header {
+            font-weight: bold;
+            padding: 10px;
+            background: rgba(0, 255, 0, 0.1);
+            border-bottom: 2px solid rgba(0, 255, 0, 0.3);
+            text-align: center;
+        }
+        
+        .route-row {
+            padding: 8px;
+            border-bottom: 1px solid rgba(0, 255, 0, 0.1);
+            text-align: center;
+            font-size: 12px;
+        }
+        
+        .loading {
+            display: none;
+            text-align: center;
+            color: #ffaa00;
+            margin: 20px 0;
+        }
+        
+        .loading.show {
+            display: block;
+        }
+        
+        .spinner {
+            border: 3px solid #333;
+            border-top: 3px solid #00ff00;
+            border-radius: 50%;
+            width: 30px;
+            height: 30px;
+            animation: spin 1s linear infinite;
+            display: inline-block;
+            margin-right: 10px;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        .success { color: #00ff00; }
+        .error { color: #ff0000; }
+        .warning { color: #ffaa00; }
+        .info { color: #00aaff; }
+        
+        .feature-list {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 20px;
+            margin-top: 30px;
+        }
+        
+        .feature-card {
+            background: rgba(0, 255, 0, 0.05);
+            border: 1px solid rgba(0, 255, 0, 0.2);
+            border-radius: 10px;
+            padding: 20px;
+        }
+        
+        .feature-card h3 {
+            color: #00ff00;
+            margin-bottom: 10px;
+        }
+        
+        .feature-card ul {
+            list-style: none;
+            padding-left: 0;
+        }
+        
+        .feature-card li {
+            padding: 5px 0;
+            color: #888;
+        }
+        
+        .feature-card li:before {
+            content: "✅ ";
+            color: #00ff00;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🌤️ MCP Weather Integration</h1>
+            <p>Демонстрация интеграции погодных данных через Model Context Protocol</p>
+            <div class="status-badge" id="connectionStatus">🔌 Подключение...</div>
+        </div>
+        
+        <div class="demo-grid">
+            <!-- Weather Controls -->
+            <div class="demo-panel">
+                <h2>🌦️ Weather Controls</h2>
+                <div class="controls">
+                    <button class="btn" id="getCurrentWeatherBtn">🌤️ Current Weather</button>
+                    <button class="btn" id="getForecastBtn">📅 Forecast</button>
+                    <button class="btn" id="getMetarBtn">📊 METAR Data</button>
+                    <button class="btn" id="getWindBtn">💨 Wind Data</button>
+                    <button class="btn" id="getAlertsBtn">⚠️ Weather Alerts</button>
+                </div>
+                
+                <div class="weather-display" id="weatherDisplay">
+                    <div class="weather-grid" id="weatherGrid">
+                        <div class="weather-item">
+                            <div class="weather-value" id="currentTemp">--</div>
+                            <div class="weather-label">Temperature</div>
+                        </div>
+                        <div class="weather-item">
+                            <div class="weather-value" id="windSpeed">--</div>
+                            <div class="weather-label">Wind Speed</div>
+                        </div>
+                        <div class="weather-item">
+                            <div class="weather-value" id="visibility">--</div>
+                            <div class="weather-label">Visibility</div>
+                        </div>
+                        <div class="weather-item">
+                            <div class="weather-value" id="pressure">--</div>
+                            <div class="weather-label">Pressure</div>
+                        </div>
+                        <div class="weather-item">
+                            <div class="weather-value" id="conditions">--</div>
+                            <div class="weather-label">Conditions</div>
+                        </div>
+                        <div class="weather-item">
+                            <div class="weather-value" id="flightRating">--</div>
+                            <div class="weather-label">Flight Rating</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Route Weather Demo -->
+            <div class="demo-panel">
+                <h2>✈️ Route Weather Demo</h2>
+                <div class="controls">
+                    <button class="btn" id="loadSampleRouteBtn">🗺️ Load Sample Route</button>
+                    <button class="btn" id="getRouteWeatherBtn">🌤️ Get Route Weather</button>
+                    <button class="btn" id="calculateWithWeatherBtn">🧮 Calculate with Weather</button>
+                </div>
+                
+                <div class="route-demo">
+                    <div class="route-list" id="routeList">
+                        <div class="route-header">#</div>
+                        <div class="route-header">WAYPOINT</div>
+                        <div class="route-header">COORDS</div>
+                        <div class="route-header">TEMP</div>
+                        <div class="route-header">WIND</div>
+                        <div class="route-header">VIS</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Features Overview -->
+        <div class="feature-list">
+            <div class="feature-card">
+                <h3>🔧 MCP Tools</h3>
+                <ul>
+                    <li>get_current_weather - Текущая погода</li>
+                    <li>get_weather_forecast - Прогноз погоды</li>
+                    <li>get_metar_data - METAR данные</li>
+                    <li>get_taf_data - TAF прогнозы</li>
+                    <li>get_wind_data - Детальные данные о ветре</li>
+                    <li>get_weather_alerts - Погодные предупреждения</li>
+                </ul>
+            </div>
+            
+            <div class="feature-card">
+                <h3>⚡ Weather Module Features</h3>
+                <ul>
+                    <li>Кэширование данных (5 минут TTL)</li>
+                    <li>Расчеты с учетом погоды</li>
+                    <li>Влияние ветра на скорость</li>
+                    <li>Влияние температуры на расход топлива</li>
+                    <li>Влияние давления на полет</li>
+                    <li>Оценка условий полета</li>
+                </ul>
+            </div>
+            
+            <div class="feature-card">
+                <h3>🎯 Integration Features</h3>
+                <ul>
+                    <li>MCP Client с автоматическим подключением</li>
+                    <li>Fallback на симуляцию при недоступности MCP</li>
+                    <li>Система событий для уведомлений</li>
+                    <li>UI обновления в реальном времени</li>
+                    <li>Обработка ошибок и повторные попытки</li>
+                    <li>Логирование всех операций</li>
+                </ul>
+            </div>
+        </div>
+        
+        <div class="loading" id="loadingIndicator">
+            <div class="spinner"></div>
+            Выполнение операции...
+        </div>
+        
+        <div class="demo-panel">
+            <h2>📊 Console Output</h2>
+            <div class="console-output" id="consoleOutput">
+                MCP Weather Integration Demo готов к работе...
+                
+                Доступные команды:
+                • Нажмите кнопки для тестирования различных погодных функций
+                • Загрузите пример маршрута для демонстрации route weather
+                • Все операции логируются в консоль
+                
+                Ожидание команд...
+            </div>
+        </div>
+    </div>
+
+    <!-- Подключаем необходимые модули -->
+    <script src="modules/shared/event-bus.js"></script>
+    <script src="modules/shared/utils.js"></script>
+    <script src="modules/shared/constants.js"></script>
+    <script src="modules/mcp-integration/mcp-client.js"></script>
+    <script src="modules/mcp-integration/mcp-tools.js"></script>
+    <script src="src/modules/weather/weather-module.js"></script>
+    
+    <!-- Создаем глобальные объекты для совместимости -->
+    <script>
+        // Создаем глобальные объекты если они не существуют
+        if (typeof window.EventBus === 'undefined') {
+            window.EventBus = {
+                on: function(event, callback) {
+                    console.log('EventBus.on:', event);
+                },
+                emit: function(event, data) {
+                    console.log('EventBus.emit:', event, data);
+                },
+                off: function(event, callback) {
+                    console.log('EventBus.off:', event);
+                }
+            };
+        }
+        
+        if (typeof window.Utils === 'undefined') {
+            window.Utils = {
+                debounce: function(func, wait) {
+                    let timeout;
+                    return function executedFunction(...args) {
+                        const later = () => {
+                            clearTimeout(timeout);
+                            func(...args);
+                        };
+                        clearTimeout(timeout);
+                        timeout = setTimeout(later, wait);
+                    };
+                },
+                formatTime: function(hours) {
+                    const h = Math.floor(hours);
+                    const m = Math.floor((hours - h) * 60);
+                    return `${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}`;
+                },
+                formatDistance: function(km) {
+                    return `${km.toFixed(1)} км`;
+                },
+                formatFuel: function(liters, decimals = 1) {
+                    return `${liters.toFixed(decimals)} л`;
+                },
+                formatSpeed: function(kmh) {
+                    return `${kmh.toFixed(0)} км/ч`;
+                },
+                calculateDistance: function(lat1, lon1, lat2, lon2) {
+                    const R = 6371; // Радиус Земли в км
+                    const dLat = (lat2 - lat1) * Math.PI / 180;
+                    const dLon = (lon2 - lon1) * Math.PI / 180;
+                    const a = Math.sin(dLat/2) * Math.sin(dLat/2) +
+                            Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+                            Math.sin(dLon/2) * Math.sin(dLon/2);
+                    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+                    return R * c;
+                },
+                calculateBearing: function(lat1, lon1, lat2, lon2) {
+                    const dLon = (lon2 - lon1) * Math.PI / 180;
+                    const lat1Rad = lat1 * Math.PI / 180;
+                    const lat2Rad = lat2 * Math.PI / 180;
+                    const y = Math.sin(dLon) * Math.cos(lat2Rad);
+                    const x = Math.cos(lat1Rad) * Math.sin(lat2Rad) - Math.sin(lat1Rad) * Math.cos(lat2Rad) * Math.cos(dLon);
+                    let bearing = Math.atan2(y, x) * 180 / Math.PI;
+                    return (bearing + 360) % 360;
+                },
+                toRadians: function(degrees) {
+                    return degrees * Math.PI / 180;
+                },
+                validateSpeed: function(speed) {
+                    return speed > 0 && speed < 1000;
+                },
+                validateFuelFlow: function(fuelFlow) {
+                    return fuelFlow > 0 && fuelFlow < 1000;
+                },
+                validateCoordinates: function(lat, lon) {
+                    return lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180;
+                },
+                generateId: function() {
+                    return Math.random().toString(36).substr(2, 9);
+                },
+                showNotification: function(message, type) {
+                    console.log(`Notification [${type}]: ${message}`);
+                }
+            };
+        }
+        
+        if (typeof window.CONSTANTS === 'undefined') {
+            window.CONSTANTS = {
+                EVENTS: {
+                    SUCCESS_MESSAGE: 'success-message',
+                    ERROR_OCCURRED: 'error-occurred',
+                    ROUTE_LOADED: 'route-loaded',
+                    ROUTE_CLEARED: 'route-cleared',
+                    CALCULATION_COMPLETE: 'calculation-complete',
+                    SPEED_CHANGED: 'speed-changed',
+                    FUEL_FLOW_CHANGED: 'fuel-flow-changed',
+                    WEATHER_CALCULATIONS_COMPLETE: 'weather-calculations-complete',
+                    WEATHER_CALCULATIONS_ERROR: 'weather-calculations-error'
+                },
+                SELECTORS: {
+                    LOAD_GPX_BTN: '#loadGpxBtn',
+                    CALCULATE_BTN: '#calculateBtn',
+                    CLEAR_ROUTE_BTN: '#clearRouteBtn',
+                    SPEED_INPUT: '#speedInput',
+                    FUEL_INPUT: '#fuelInput',
+                    TOTAL_DISTANCE: '#totalDistance',
+                    FLIGHT_TIME: '#flightTime',
+                    TOTAL_FUEL: '#totalFuel',
+                    WAYPOINT_COUNT: '#waypointCount',
+                    CRUISE_SPEED: '#cruiseSpeed',
+                    FUEL_FLOW: '#fuelFlow',
+                    CURRENT_TIME: '#currentTime',
+                    CURRENT_DATE: '#currentDate'
+                },
+                MESSAGES: {
+                    MIN_WAYPOINTS_REQUIRED: 'Маршрут должен содержать минимум 2 точки',
+                    NO_ROUTE_LOADED: 'Сначала загрузите маршрут',
+                    ROUTE_LOADED: 'Маршрут загружен',
+                    ROUTE_CLEARED: 'Маршрут очищен',
+                    CALCULATION_COMPLETE: 'Расчет завершен'
+                },
+                FLIGHT: {
+                    DEFAULT_SPEED: 200,
+                    DEFAULT_FUEL_FLOW: 50
+                },
+                WEATHER: {
+                    POOR_VISIBILITY_THRESHOLD: 1000,
+                    POOR_VISIBILITY_SPEED_FACTOR: 0.8
+                }
+            };
+        }
+    </script>
+
+    <script>
+        // Глобальные переменные
+        let mcpClient = null;
+        let weatherModule = null;
+        let sampleRoute = null;
+        
+        // Перехватываем console.log для отображения в интерфейсе
+        const originalLog = console.log;
+        const originalError = console.error;
+        const originalWarn = console.warn;
+        
+        const consoleOutput = document.getElementById('consoleOutput');
+        
+        function addToConsole(message, type = 'log') {
+            const timestamp = new Date().toLocaleTimeString();
+            const prefix = type === 'error' ? '❌' : type === 'warn' ? '⚠️' : '📝';
+            const colorClass = type === 'error' ? 'error' : type === 'warn' ? 'warning' : 'success';
+            
+            consoleOutput.innerHTML += `<span class="${colorClass}">[${timestamp}] ${prefix} ${message}</span>\n`;
+            consoleOutput.scrollTop = consoleOutput.scrollHeight;
+        }
+        
+        console.log = function(...args) {
+            originalLog.apply(console, args);
+            addToConsole(args.join(' '), 'log');
+        };
+        
+        console.error = function(...args) {
+            originalError.apply(console, args);
+            addToConsole(args.join(' '), 'error');
+        };
+        
+        console.warn = function(...args) {
+            originalWarn.apply(console, args);
+            addToConsole(args.join(' '), 'warn');
+        };
+        
+        // Создаем fallback MCP клиент
+        function createFallbackMCPClient() {
+            return {
+                isInitialized: true,
+                callTool: async function(toolName, parameters) {
+                    console.log(`🔧 Fallback MCP: ${toolName}`, parameters);
+                    
+                    // Симуляция различных результатов
+                    switch (toolName) {
+                        case 'get_current_weather':
+                            return {
+                                success: true,
+                                current: {
+                                    temperature: 15 + Math.random() * 20 - 10,
+                                    wind: {
+                                        speed: Math.random() * 15,
+                                        direction: Math.random() * 360
+                                    },
+                                    visibility: 5000 + Math.random() * 10000,
+                                    pressure: 1000 + Math.random() * 40 - 20,
+                                    conditions: ['clear', 'partly_cloudy', 'cloudy', 'overcast'][Math.floor(Math.random() * 4)]
+                                }
+                            };
+                            
+                        case 'get_weather_forecast':
+                            const forecast = [];
+                            for (let i = 0; i < (parameters.days || 3); i++) {
+                                forecast.push({
+                                    date: new Date(Date.now() + i * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
+                                    temperature: { min: 10 + Math.random() * 10, max: 20 + Math.random() * 10 },
+                                    wind: { speed: 5 + Math.random() * 15, direction: Math.random() * 360 },
+                                    precipitation: Math.random() * 10,
+                                    conditions: ['clear', 'partly_cloudy', 'cloudy', 'rain'][Math.floor(Math.random() * 4)]
+                                });
+                            }
+                            return { success: true, forecast };
+                            
+                        case 'get_metar_data':
+                            return {
+                                success: true,
+                                icao: parameters.icao_code || 'UUEE',
+                                metar: `METAR ${parameters.icao_code || 'UUEE'} ${new Date().toISOString().substr(11, 5).replace(':', '')}Z ${Math.floor(Math.random() * 360).toString().padStart(3, '0')}${Math.floor(5 + Math.random() * 15).toString().padStart(2, '0')}KT 9999 SCT${Math.floor(10 + Math.random() * 20).toString().padStart(2, '0')} ${Math.floor(15 + Math.random() * 10)}/${Math.floor(5 + Math.random() * 10)} Q${Math.floor(1000 + Math.random() * 50)}`
+                            };
+                            
+                        case 'get_wind_data':
+                            return {
+                                success: true,
+                                wind: {
+                                    speed: 5 + Math.random() * 20,
+                                    direction: Math.random() * 360,
+                                    gust: 10 + Math.random() * 15,
+                                    shear: Math.random() * 5,
+                                    turbulence: ['light', 'moderate', 'severe'][Math.floor(Math.random() * 3)]
+                                }
+                            };
+                            
+                        case 'get_weather_alerts':
+                            return {
+                                success: true,
+                                alerts: Math.random() > 0.7 ? [{
+                                    type: 'wind_warning',
+                                    severity: 'moderate',
+                                    description: 'Strong winds expected',
+                                    valid_until: new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString()
+                                }] : []
+                            };
+                            
+                        default:
+                            return { success: true, message: `Tool ${toolName} executed successfully` };
+                    }
+                }
+            };
+        }
+        
+        // Создаем fallback weather module
+        function createFallbackWeatherModule() {
+            return {
+                isInitialized: true,
+                mcpClient: null,
+                async init() {
+                    console.log('Weather Module initialized (fallback mode)');
+                },
+                async getCurrentWeather(coordinates) {
+                    console.log('Getting current weather for:', coordinates);
+                    return {
+                        temperature: 15 + Math.random() * 20 - 10,
+                        wind: {
+                            speed: Math.random() * 15,
+                            direction: Math.random() * 360
+                        },
+                        visibility: 5000 + Math.random() * 10000,
+                        pressure: 1000 + Math.random() * 40 - 20,
+                        conditions: ['clear', 'partly_cloudy', 'cloudy', 'overcast'][Math.floor(Math.random() * 4)],
+                        windSpeedKts: (Math.random() * 15 * 1.94384).toFixed(1),
+                        visibilitySm: ((5000 + Math.random() * 10000) / 1609.34).toFixed(1),
+                        cloudBaseFt: (1000 + Math.random() * 3000).toFixed(0),
+                        flightRating: ['GOOD', 'MODERATE', 'POOR'][Math.floor(Math.random() * 3)],
+                        riskLevel: ['LOW', 'MODERATE', 'HIGH'][Math.floor(Math.random() * 3)]
+                    };
+                },
+                async getRouteWeather(waypoints) {
+                    console.log('Getting route weather for', waypoints.length, 'waypoints');
+                    return waypoints.map(wp => ({
+                        waypoint: wp,
+                        weather: {
+                            temperature: 15 + Math.random() * 20 - 10,
+                            wind: {
+                                speed: Math.random() * 15,
+                                direction: Math.random() * 360
+                            },
+                            visibility: 5000 + Math.random() * 10000,
+                            pressure: 1000 + Math.random() * 40 - 20,
+                            conditions: ['clear', 'partly_cloudy', 'cloudy', 'overcast'][Math.floor(Math.random() * 4)]
+                        }
+                    }));
+                },
+                async calculateRouteWithWeather(waypoints, flightParams) {
+                    console.log('Calculating route with weather for', waypoints.length, 'waypoints');
+                    const totalDistance = waypoints.reduce((sum, wp, i) => {
+                        if (i === 0) return 0;
+                        return sum + window.Utils.calculateDistance(waypoints[i-1].lat, waypoints[i-1].lon, wp.lat, wp.lon);
+                    }, 0);
+                    
+                    return {
+                        totalDistance,
+                        totalTime: totalDistance / flightParams.cruiseSpeed,
+                        totalFuel: (totalDistance / flightParams.cruiseSpeed) * flightParams.fuelFlow,
+                        weatherImpact: {
+                            windImpact: Math.random() * 0.1,
+                            temperatureImpact: Math.random() * 0.05,
+                            pressureImpact: Math.random() * 0.03,
+                            visibilityImpact: Math.random() * 0.02,
+                            overallImpact: Math.random() * 0.1
+                        },
+                        statistics: {
+                            weatherRating: ['EXCELLENT', 'GOOD', 'MODERATE', 'POOR'][Math.floor(Math.random() * 4)],
+                            riskLevel: ['LOW', 'MODERATE', 'HIGH'][Math.floor(Math.random() * 3)],
+                            averageGroundSpeed: flightParams.cruiseSpeed + (Math.random() - 0.5) * 20,
+                            fuelEfficiency: flightParams.fuelFlow / flightParams.cruiseSpeed
+                        }
+                    };
+                }
+            };
+        }
+        
+        // Инициализация
+        async function initialize() {
+            try {
+                console.log('🚀 Инициализация MCP Weather Demo...');
+                
+                // Пытаемся инициализировать MCP клиент
+                if (window.MCPClient && typeof window.MCPClient.init === 'function') {
+                    try {
+                        await window.MCPClient.init();
+                        mcpClient = window.MCPClient;
+                        console.log('✅ MCP Client инициализирован');
+                    } catch (error) {
+                        console.warn('⚠️ MCP Client инициализация не удалась, используем fallback:', error);
+                        mcpClient = createFallbackMCPClient();
+                    }
+                } else {
+                    console.warn('⚠️ MCP Client не найден, используем fallback режим');
+                    mcpClient = createFallbackMCPClient();
+                }
+                
+                // Пытаемся инициализировать Weather Module
+                if (window.weatherModule && typeof window.weatherModule.init === 'function') {
+                    try {
+                        window.weatherModule.mcpClient = mcpClient;
+                        await window.weatherModule.init();
+                        weatherModule = window.weatherModule;
+                        console.log('✅ Weather Module инициализирован с MCP интеграцией');
+                    } catch (error) {
+                        console.warn('⚠️ Weather Module инициализация не удалась, используем fallback:', error);
+                        weatherModule = createFallbackWeatherModule();
+                    }
+                } else {
+                    console.warn('⚠️ Weather Module не найден, используем fallback режим');
+                    weatherModule = createFallbackWeatherModule();
+                }
+                
+                // Обновляем статус подключения
+                document.getElementById('connectionStatus').textContent = '✅ Подключено (Fallback)';
+                document.getElementById('connectionStatus').style.color = '#00ff00';
+                
+                console.log('🎉 MCP Weather Demo готов к работе!');
+                
+            } catch (error) {
+                console.error('❌ Ошибка инициализации:', error);
+                document.getElementById('connectionStatus').textContent = '❌ Ошибка';
+                document.getElementById('connectionStatus').style.color = '#ff0000';
+            }
+        }
+        
+        // Показать загрузку
+        function showLoading() {
+            document.getElementById('loadingIndicator').classList.add('show');
+        }
+        
+        // Скрыть загрузку
+        function hideLoading() {
+            document.getElementById('loadingIndicator').classList.remove('show');
+        }
+        
+        // Обновить отображение погоды
+        function updateWeatherDisplay(weatherData) {
+            if (!weatherData) return;
+            
+            document.getElementById('currentTemp').textContent = 
+                weatherData.temperature ? `${weatherData.temperature.toFixed(0)}°C` : '--';
+            document.getElementById('windSpeed').textContent = 
+                weatherData.windSpeedKts || weatherData.wind?.speed ? 
+                `${(weatherData.windSpeedKts || weatherData.wind.speed * 1.94384).toFixed(1)} KT` : '--';
+            document.getElementById('visibility').textContent = 
+                weatherData.visibilitySm || weatherData.visibility ? 
+                `${(weatherData.visibilitySm || weatherData.visibility / 1609.34).toFixed(1)} SM` : '--';
+            document.getElementById('pressure').textContent = 
+                weatherData.pressure ? `${weatherData.pressure.toFixed(0)} hPa` : '--';
+            document.getElementById('conditions').textContent = 
+                weatherData.conditions || '--';
+            document.getElementById('flightRating').textContent = 
+                weatherData.flightRating || '--';
+        }
+        
+        // Обработчики кнопок
+        document.getElementById('getCurrentWeatherBtn').addEventListener('click', async () => {
+            showLoading();
+            try {
+                console.log('🌤️ Получение текущей погоды...');
+                
+                const weather = await weatherModule.getCurrentWeather({ lat: 55.7558, lon: 37.6176 });
+                updateWeatherDisplay(weather);
+                
+                console.log('✅ Текущая погода получена:', weather);
+            } catch (error) {
+                console.error('❌ Ошибка получения погоды:', error);
+            } finally {
+                hideLoading();
+            }
+        });
+        
+        document.getElementById('getForecastBtn').addEventListener('click', async () => {
+            showLoading();
+            try {
+                console.log('📅 Получение прогноза погоды...');
+                
+                const result = await mcpClient.callTool('get_weather_forecast', {
+                    lat: 55.7558,
+                    lon: 37.6176,
+                    days: 3
+                });
+                
+                console.log('✅ Прогноз погоды получен:', result);
+            } catch (error) {
+                console.error('❌ Ошибка получения прогноза:', error);
+            } finally {
+                hideLoading();
+            }
+        });
+        
+        document.getElementById('getMetarBtn').addEventListener('click', async () => {
+            showLoading();
+            try {
+                console.log('📊 Получение METAR данных...');
+                
+                const result = await mcpClient.callTool('get_metar_data', {
+                    icao_code: 'UUEE'
+                });
+                
+                console.log('✅ METAR данные получены:', result);
+            } catch (error) {
+                console.error('❌ Ошибка получения METAR:', error);
+            } finally {
+                hideLoading();
+            }
+        });
+        
+        document.getElementById('getWindBtn').addEventListener('click', async () => {
+            showLoading();
+            try {
+                console.log('💨 Получение данных о ветре...');
+                
+                const result = await mcpClient.callTool('get_wind_data', {
+                    lat: 55.7558,
+                    lon: 37.6176,
+                    altitude: 1000
+                });
+                
+                console.log('✅ Данные о ветре получены:', result);
+            } catch (error) {
+                console.error('❌ Ошибка получения данных о ветре:', error);
+            } finally {
+                hideLoading();
+            }
+        });
+        
+        document.getElementById('getAlertsBtn').addEventListener('click', async () => {
+            showLoading();
+            try {
+                console.log('⚠️ Получение погодных предупреждений...');
+                
+                const result = await mcpClient.callTool('get_weather_alerts', {
+                    lat: 55.7558,
+                    lon: 37.6176,
+                    radius: 50
+                });
+                
+                console.log('✅ Погодные предупреждения получены:', result);
+            } catch (error) {
+                console.error('❌ Ошибка получения предупреждений:', error);
+            } finally {
+                hideLoading();
+            }
+        });
+        
+        document.getElementById('loadSampleRouteBtn').addEventListener('click', () => {
+            console.log('🗺️ Загрузка примера маршрута...');
+            
+            sampleRoute = [
+                { lat: 55.7558, lon: 37.6176, name: 'Moscow' },
+                { lat: 59.9311, lon: 30.3609, name: 'St. Petersburg' },
+                { lat: 56.3269, lon: 44.0075, name: 'Nizhny Novgorod' },
+                { lat: 55.0084, lon: 82.9357, name: 'Novosibirsk' }
+            ];
+            
+            // Обновляем отображение маршрута
+            const routeList = document.getElementById('routeList');
+            routeList.innerHTML = `
+                <div class="route-header">#</div>
+                <div class="route-header">WAYPOINT</div>
+                <div class="route-header">COORDS</div>
+                <div class="route-header">TEMP</div>
+                <div class="route-header">WIND</div>
+                <div class="route-header">VIS</div>
+            `;
+            
+            sampleRoute.forEach((waypoint, index) => {
+                routeList.innerHTML += `
+                    <div class="route-row">${index + 1}</div>
+                    <div class="route-row">${waypoint.name}</div>
+                    <div class="route-row">${waypoint.lat.toFixed(2)}, ${waypoint.lon.toFixed(2)}</div>
+                    <div class="route-row">--</div>
+                    <div class="route-row">--</div>
+                    <div class="route-row">--</div>
+                `;
+            });
+            
+            console.log('✅ Пример маршрута загружен:', sampleRoute);
+        });
+        
+        document.getElementById('getRouteWeatherBtn').addEventListener('click', async () => {
+            if (!sampleRoute) {
+                console.warn('⚠️ Сначала загрузите маршрут');
+                return;
+            }
+            
+            showLoading();
+            try {
+                console.log('🌤️ Получение погоды для маршрута...');
+                
+                const routeWeather = await weatherModule.getRouteWeather(sampleRoute);
+                
+                // Обновляем отображение с погодными данными
+                const routeList = document.getElementById('routeList');
+                routeList.innerHTML = `
+                    <div class="route-header">#</div>
+                    <div class="route-header">WAYPOINT</div>
+                    <div class="route-header">COORDS</div>
+                    <div class="route-header">TEMP</div>
+                    <div class="route-header">WIND</div>
+                    <div class="route-header">VIS</div>
+                `;
+                
+                routeWeather.forEach((item, index) => {
+                    const weather = item.weather;
+                    routeList.innerHTML += `
+                        <div class="route-row">${index + 1}</div>
+                        <div class="route-row">${item.waypoint.name}</div>
+                        <div class="route-row">${item.waypoint.lat.toFixed(2)}, ${item.waypoint.lon.toFixed(2)}</div>
+                        <div class="route-row">${weather ? weather.temperature?.toFixed(0) + '°C' : '--'}</div>
+                        <div class="route-row">${weather ? (weather.windSpeedKts || (weather.wind?.speed * 1.94384)?.toFixed(1)) + ' KT' : '--'}</div>
+                        <div class="route-row">${weather ? (weather.visibilitySm || (weather.visibility / 1609.34)?.toFixed(1)) + ' SM' : '--'}</div>
+                    `;
+                });
+                
+                console.log('✅ Погода для маршрута получена:', routeWeather);
+            } catch (error) {
+                console.error('❌ Ошибка получения погоды маршрута:', error);
+            } finally {
+                hideLoading();
+            }
+        });
+        
+        document.getElementById('calculateWithWeatherBtn').addEventListener('click', async () => {
+            if (!sampleRoute) {
+                console.warn('⚠️ Сначала загрузите маршрут');
+                return;
+            }
+            
+            showLoading();
+            try {
+                console.log('🧮 Расчет маршрута с учетом погоды...');
+                
+                const flightParams = {
+                    cruiseSpeed: 200, // km/h
+                    fuelFlow: 50 // L/h
+                };
+                
+                const results = await weatherModule.calculateRouteWithWeather(sampleRoute, flightParams);
+                
+                console.log('✅ Расчет с погодой завершен:', results);
+                console.log(`📊 Общее расстояние: ${results.totalDistance.toFixed(1)} км`);
+                console.log(`⏱️ Общее время: ${(results.totalTime * 60).toFixed(1)} минут`);
+                console.log(`⛽ Общий расход топлива: ${results.totalFuel.toFixed(1)} л`);
+                console.log(`🌤️ Влияние погоды: ${(results.weatherImpact.overallImpact * 100).toFixed(1)}%`);
+                console.log(`📈 Рейтинг погоды: ${results.statistics.weatherRating}`);
+                console.log(`⚠️ Уровень риска: ${results.statistics.riskLevel}`);
+                
+            } catch (error) {
+                console.error('❌ Ошибка расчета с погодой:', error);
+            } finally {
+                hideLoading();
+            }
+        });
+        
+        // Запуск инициализации при загрузке страницы
+        document.addEventListener('DOMContentLoaded', initialize);
+    </script>
+</body>
+</html>
